@@ -47,7 +47,7 @@ export const App: React.FC = () => {
           <Route element={<Layout onOpenAddExpense={handleOpenAdd} />}>
             <Route path="/" element={
               <ProtectedRoute>
-                <Dashboard onOpenAddExpense={handleOpenAdd} onEditTransaction={handleOpenEdit} />
+                <Dashboard onOpenAddExpense={handleOpenAdd} onEditTransaction={handleOpenEdit} refreshTrigger={refreshTrigger} />
               </ProtectedRoute>
             } />
             <Route path="/transactions" element={
@@ -57,17 +57,17 @@ export const App: React.FC = () => {
             } />
             <Route path="/calendar" element={
               <ProtectedRoute>
-                <Calendar />
+                <Calendar refreshTrigger={refreshTrigger} />
               </ProtectedRoute>
             } />
             <Route path="/analytics" element={
               <ProtectedRoute>
-                <Analytics />
+                <Analytics refreshTrigger={refreshTrigger} />
               </ProtectedRoute>
             } />
             <Route path="/goals" element={
               <ProtectedRoute>
-                <Goals />
+                <Goals refreshTrigger={refreshTrigger} />
               </ProtectedRoute>
             } />
             <Route path="/ai-coach" element={

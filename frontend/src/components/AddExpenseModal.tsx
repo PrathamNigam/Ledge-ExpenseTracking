@@ -18,7 +18,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   onSuccess, 
   transactionToEdit 
 }) => {
-  const { token, user } = useAuth();
+  const { token, user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'expense' | 'income'>('expense');
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -54,9 +54,13 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/categories`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
+        if (response.status === 401) {
+          logout();
+          return;
+        }
         if (response.ok) {
           const data = await response.json();
-          setCategories(data);
+          setCategories(Array.isArray(data) ? data : []);
         }
       } catch (err) {
         console.error(err);
@@ -218,7 +222,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md">
       <div className="w-full max-w-lg glassmorphism rounded-2xl border border-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
@@ -298,11 +302,11 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               {...register('category', { required: 'Category is required' })}
               className="w-full px-4 py-3 bg-background/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
             >
-              <option value="">Select Category</option>
+              <option value="" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Select Category</option>
               {activeTab === 'expense' ? (
-                expenseCats.map(c => <option key={c._id} value={c._id}>{getCategoryIcon(c.name)} &nbsp; {c.name}</option>)
+                expenseCats.map(c => <option key={c._id} value={c._id} className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">{getCategoryIcon(c.name)} &nbsp; {c.name}</option>)
               ) : (
-                incomeCats.map(c => <option key={c.value} value={c.value}>{getCategoryIcon(c.label)} &nbsp; {c.label}</option>)
+                incomeCats.map(c => <option key={c.value} value={c.value} className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">{getCategoryIcon(c.label)} &nbsp; {c.label}</option>)
               )}
             </select>
             {errors.category && <span className="text-xs text-destructive">{errors.category.message}</span>}
@@ -339,7 +343,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 className="w-full px-4 py-3 bg-background/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
               >
                 {['Cash', 'Credit Card', 'Debit Card', 'Bank Transfer', 'UPI', 'PayPal', 'Other'].map(p => (
-                  <option key={p} value={p}>{p}</option>
+                  <option key={p} value={p} className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">{p}</option>
                 ))}
               </select>
             </div>
@@ -401,11 +405,11 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                       {...register('recurringInterval')}
                       className="flex-1 px-4 py-2 bg-background/50 border border-border rounded-xl focus:outline-none text-sm"
                     >
-                      <option value="none">Choose interval</option>
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="yearly">Yearly</option>
+                      <option value="none" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Choose interval</option>
+                      <option value="daily" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Daily</option>
+                      <option value="weekly" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Weekly</option>
+                      <option value="monthly" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Monthly</option>
+                      <option value="yearly" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Yearly</option>
                     </select>
                   </div>
                 )}

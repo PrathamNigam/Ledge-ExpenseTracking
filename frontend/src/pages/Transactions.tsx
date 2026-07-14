@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getCategoryIcon } from '../utils/icons';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 interface TransactionsProps {
   onEditTransaction: (txn: any) => void;
@@ -21,7 +22,7 @@ interface TransactionsProps {
 }
 
 export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, refreshTrigger }) => {
-  const { token, formatAmount } = useAuth();
+  const { token, logout, formatAmount } = useAuth();
   
   // Data State
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -47,6 +48,11 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
   
   // UI Panels
   const [showFiltersDrawer, setShowFiltersDrawer] = useState(false);
+
+  // Confirmation state
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteIsIncome, setConfirmDeleteIsIncome] = useState<boolean>(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Quick Preset Filters
   const applyPresetDate = (preset: string) => {
@@ -89,9 +95,13 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
       const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/categories`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (response.status === 401) {
+        logout();
+        return;
+      }
       if (response.ok) {
         const data = await response.json();
-        setCategories(data);
+        setCategories(Array.isArray(data) ? data : []);
       }
     } catch (err) {
       console.error(err);
@@ -197,11 +207,17 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
     setPage(1);
   };
 
-  const handleDelete = async (id: string, isIncome: boolean) => {
-    if (!confirm('Are you sure you want to delete this transaction?')) return;
+  const handleDelete = (id: string, isIncome: boolean) => {
+    setConfirmDeleteId(id);
+    setConfirmDeleteIsIncome(isIncome);
+    setIsDeleteModalOpen(true);
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDeleteId) return;
     try {
-      const endpoint = isIncome ? 'income' : 'expenses';
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/${endpoint}/${id}`, {
+      const endpoint = confirmDeleteIsIncome ? 'income' : 'expenses';
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/${endpoint}/${confirmDeleteId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -526,9 +542,9 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   className="w-full px-3 py-2.5 bg-background border border-border rounded-xl focus:outline-none text-xs"
                 >
-                  <option value="">All Categories</option>
+                  <option value="" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">All Categories</option>
                   {categories.map(c => (
-                    <option key={c._id} value={c._id}>{c.name}</option>
+                    <option key={c._id} value={c._id} className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">{c.name}</option>
                   ))}
                 </select>
               </div>
@@ -541,9 +557,9 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
                   onChange={(e) => setSelectedPaymentMethod(e.target.value)}
                   className="w-full px-3 py-2.5 bg-background border border-border rounded-xl focus:outline-none text-xs"
                 >
-                  <option value="">All Methods</option>
+                  <option value="" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">All Methods</option>
                   {['Cash', 'Credit Card', 'Debit Card', 'Bank Transfer', 'UPI', 'PayPal', 'Other'].map(p => (
-                    <option key={p} value={p}>{p}</option>
+                    <option key={p} value={p} className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">{p}</option>
                   ))}
                 </select>
               </div>
@@ -587,6 +603,17 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={executeDelete}
+        title="Delete Transaction?"
+        message="This action is irreversible and will permanently delete this transaction from your history."
+        confirmText="Delete"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
     </div>
   );
 };

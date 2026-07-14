@@ -3,7 +3,11 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Info } from 'lucid
 import { useAuth } from '../context/AuthContext';
 import { getCategoryIcon } from '../utils/icons';
 
-export const Calendar: React.FC = () => {
+interface CalendarProps {
+  refreshTrigger?: number;
+}
+
+export const Calendar: React.FC<CalendarProps> = ({ refreshTrigger }) => {
   const { token, formatAmount } = useAuth();
   
   // Date State
@@ -51,7 +55,7 @@ export const Calendar: React.FC = () => {
 
   useEffect(() => {
     fetchMonthData();
-  }, [token, currentDate]);
+  }, [token, currentDate, refreshTrigger]);
 
   const handlePrevMonth = () => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));

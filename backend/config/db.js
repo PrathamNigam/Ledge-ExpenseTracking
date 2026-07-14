@@ -8,8 +8,17 @@ const connectDB = async () => {
     return conn;
   } catch (error) {
     console.error(`MongoDB connection error: ${error.message}`);
-    console.log('Proceeding with fallback behavior: please ensure local MongoDB is running or configure MONGODB_URI.');
-    process.exit(1);
+    if (uri !== 'mongodb://localhost:27017/expense_tracker') {
+      try {
+        console.log('Attempting local MongoDB connection fallback (mongodb://localhost:27017/expense_tracker)...');
+        const conn = await mongoose.connect('mongodb://localhost:27017/expense_tracker');
+        console.log(`MongoDB Connected (Fallback): ${conn.connection.host}`);
+        return conn;
+      } catch (fallbackError) {
+        console.error(`Local MongoDB fallback connection failed: ${fallbackError.message}`);
+      }
+    }
+    console.log('Server starting in offline/database-detached mode.');
   }
 };
 

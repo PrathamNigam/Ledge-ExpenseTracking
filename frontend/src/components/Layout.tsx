@@ -120,36 +120,33 @@ export const Layout: React.FC<LayoutProps> = ({ onOpenAddExpense }) => {
       {/* SIDEBAR FOR DESKTOP */}
       <aside className="hidden md:flex flex-col w-64 glassmorphism border-r border-border h-screen sticky top-0 z-40 p-4">
         {/* Brand Logo */}
-        <div className="flex items-center space-x-3 px-3 py-4 mb-6">
-          <img src="/logo.png" alt="Ledge Logo" className="h-32 w-auto object-contain -ml-6 -my-8" />
-        </div>
-
-        {/* User Card */}
-        <div className="flex items-center space-x-3 p-3 bg-secondary/30 rounded-xl mb-6">
-          <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-sm border border-primary/20 uppercase">
-            {user?.username?.substring(0, 2) || 'US'}
+        <div className="flex items-center space-x-3 px-3 py-4 mb-8 select-none">
+          <div className="w-8 h-8 rounded-lg bg-foreground text-background flex items-center justify-center font-extrabold text-lg">
+            L
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold truncate leading-none mb-1">{user?.username}</p>
-            <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-          </div>
+          <span className="text-xl font-bold tracking-tight text-foreground">
+            Ledge
+          </span>
         </div>
 
         {/* Nav Links */}
-        <nav className="flex-1 space-y-1">
+        <nav className="flex-1 space-y-2">
           {menuItems.map((item) => {
             const isActive = location.pathname === item.path;
             return (
               <Link
                 key={item.name}
                 to={item.path}
-                className={`flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group ${
+                className={`flex items-center space-x-3 pl-4 pr-3 py-2 transition-all group relative ${
                   isActive 
-                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/10' 
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    ? 'text-foreground font-semibold' 
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                <item.icon className={`w-5 h-5 transition-transform group-hover:scale-105`} />
+                {isActive && (
+                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-foreground rounded-full" />
+                )}
+                <item.icon className={`w-5 h-5 transition-transform group-hover:scale-105 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`} />
                 <span>{item.name}</span>
               </Link>
             );
@@ -160,7 +157,7 @@ export const Layout: React.FC<LayoutProps> = ({ onOpenAddExpense }) => {
         <div className="pt-4 border-t border-border space-y-2">
           <button 
             onClick={onOpenAddExpense}
-            className="w-full flex items-center justify-center space-x-2 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/95 shadow-md shadow-primary/10 transition-all text-sm"
+            className="w-full flex items-center justify-center space-x-2 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 shadow-md shadow-primary/10 transition-all text-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Expense</span>
@@ -168,7 +165,7 @@ export const Layout: React.FC<LayoutProps> = ({ onOpenAddExpense }) => {
           
           <button 
             onClick={handleLogout}
-            className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm text-destructive hover:bg-destructive/10 font-medium transition-colors"
+            className="w-full flex items-center space-x-3 px-4 py-2 rounded-xl text-sm text-destructive hover:bg-destructive/10 font-medium transition-colors cursor-pointer"
           >
             <LogOut className="w-5 h-5" />
             <span>Logout</span>
@@ -190,7 +187,9 @@ export const Layout: React.FC<LayoutProps> = ({ onOpenAddExpense }) => {
               <h1 className="font-semibold text-sm text-muted-foreground hidden md:block">
                 {new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
               </h1>
-              <img src="/logo.png" alt="Ledge Logo" className="h-20 w-auto object-contain md:hidden -ml-3 -my-5" />
+              <span className="md:hidden text-xl font-bold tracking-tight">
+                <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">L</span>edge
+              </span>
             </div>
           </div>
 

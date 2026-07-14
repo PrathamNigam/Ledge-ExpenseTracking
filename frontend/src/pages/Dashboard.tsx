@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
-  Wallet, 
   TrendingUp, 
-  CalendarDays,
   Plus,
   Copy,
   Edit2,
@@ -25,19 +23,26 @@ import {
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import { getCategoryIcon } from '../utils/icons';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 interface DashboardProps {
   onOpenAddExpense: () => void;
   onEditTransaction: (txn: any) => void;
+  refreshTrigger?: number;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTransaction }) => {
-  const { token, user, formatAmount } = useAuth();
+export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTransaction, refreshTrigger }) => {
+  const { token, user, logout, formatAmount } = useAuth();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [incomes, setIncomes] = useState<any[]>([]);
   const [budgets, setBudgets] = useState<any[]>([]);
   const [aiInsights, setAiInsights] = useState<string>('');
   const [loading, setLoading] = useState(true);
+
+  // Confirmation state
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteIsIncome, setConfirmDeleteIsIncome] = useState<boolean>(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const fetchDashboardData = async () => {
     if (!token) return;
@@ -47,6 +52,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
 
       // Fetch expenses (last 100 for calculations)
       const expRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/expenses?limit=100`, { headers });
+      if (expRes.status === 401) {
+        logout();
+        return;
+      }
       const expData = await expRes.json();
       setExpenses(expData.expenses || []);
 
@@ -54,11 +63,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
       const incRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/income?limit=100`, { headers });
       const incData = await incRes.json();
       setIncomes(incData.incomes || []);
-
       // Fetch budgets
       const budRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/budgets`, { headers });
       const budData = await budRes.json();
-      setBudgets(budData);
+      setBudgets(Array.isArray(budData) ? budData : []);
 
 
 
@@ -77,13 +85,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
 
   useEffect(() => {
     fetchDashboardData();
-  }, [token]);
+  }, [token, refreshTrigger]);
 
-  const handleDeleteExpense = async (id: string, isIncome: boolean) => {
-    if (!confirm('Are you sure you want to delete this transaction?')) return;
+  const handleDeleteExpense = (id: string, isIncome: boolean) => {
+    setConfirmDeleteId(id);
+    setConfirmDeleteIsIncome(isIncome);
+    setIsDeleteModalOpen(true);
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDeleteId) return;
     try {
-      const endpoint = isIncome ? 'income' : 'expenses';
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/${endpoint}/${id}`, {
+      const endpoint = confirmDeleteIsIncome ? 'income' : 'expenses';
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/${endpoint}/${confirmDeleteId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -116,12 +130,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
     .filter(e => new Date(e.date).toISOString().split('T')[0] === today)
     .reduce((sum, e) => sum + e.amount, 0);
 
-  // Weekly Spend
-  const oneWeekAgo = new Date();
-  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-  const weeklySpend = expenses
-    .filter(e => new Date(e.date) >= oneWeekAgo)
-    .reduce((sum, e) => sum + e.amount, 0);
+
 
   // Monthly Spend
   const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -185,12 +194,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 5);
 
+  // Calculate net portfolio balance
+  const totalIncome = incomes.reduce((sum, i) => sum + i.amount, 0);
+  const totalExpense = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const totalBalance = totalIncome - totalExpense;
+
   if (loading && expenses.length === 0) {
     return (
       <div className="space-y-6">
         <div className="h-8 w-48 bg-muted animate-pulse rounded-lg" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1,2,3,4].map(n => <div key={n} className="h-28 bg-muted animate-pulse rounded-2xl" />)}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 h-64 bg-muted animate-pulse rounded-2xl" />
+          <div className="h-64 bg-muted animate-pulse rounded-2xl" />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="h-64 lg:col-span-2 bg-muted animate-pulse rounded-2xl" />
@@ -205,68 +220,93 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
       {/* Greeting Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-extrabold tracking-tight">Dashboard</h2>
+          <h2 className="text-3xl font-extrabold tracking-tight">Overview</h2>
           <p className="text-muted-foreground text-sm">Welcome back, {user?.username}. Here is your financial overview.</p>
         </div>
         <button 
           onClick={onOpenAddExpense}
-          className="flex items-center justify-center space-x-2 py-2.5 px-5 bg-primary text-primary-foreground rounded-xl font-semibold hover:bg-primary/95 shadow-lg shadow-primary/20 transition-all text-sm self-start md:self-auto"
+          className="flex items-center justify-center space-x-2 py-2.5 px-5 bg-primary text-primary-foreground rounded-xl font-semibold hover:bg-primary/90 transition-all text-sm self-start md:self-auto cursor-pointer"
         >
           <Plus className="w-4.5 h-4.5" />
           <span>New Transaction</span>
         </button>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Today's Spend */}
-        <div className="p-5 rounded-2xl border border-border bg-card shadow-premium relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl" />
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Today's Spend</span>
-            <TrendingDown className="w-4 h-4 text-rose-500" />
+      {/* Hero Balance & Core metrics grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Large Total Balance Card with Sparkline */}
+        <div className="lg:col-span-2 p-6 rounded-2xl border border-border bg-card shadow-premium relative overflow-hidden flex flex-col justify-between min-h-[220px]">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl" />
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Total Balance</span>
+              <span className="text-xs font-semibold px-2.5 py-1 bg-secondary rounded-lg flex items-center space-x-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Portfolio Live</span>
+              </span>
+            </div>
+            <h3 className="text-4xl md:text-5xl font-extrabold tracking-tight mt-2 text-foreground">
+              {formatAmount(totalBalance)}
+            </h3>
+            <div className="text-[11px] text-muted-foreground mt-2 flex items-center space-x-1">
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Net balance based on recorded cash flow</span>
+            </div>
           </div>
-          <h3 className="text-xl md:text-2xl font-extrabold">{formatAmount(todaySpend)}</h3>
-          <p className="text-[10px] text-muted-foreground mt-1">Expenses recorded today</p>
+          {/* Sparkline wave trend */}
+          <div className="h-16 mt-4 -mx-6 -mb-6">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={getChartData()} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="rgba(255, 255, 255, 0.08)" stopOpacity={0.15}/>
+                    <stop offset="95%" stopColor="rgba(255, 255, 255, 0)" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <Tooltip 
+                  contentStyle={{ background: 'rgba(15, 23, 42, 0.95)', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '8px', fontSize: '11px' }}
+                  labelStyle={{ color: '#ffffff', fontWeight: 'bold' }}
+                  formatter={(val) => [formatAmount(Number(val)), 'Spent']}
+                />
+                <Area type="monotone" dataKey="Amount" stroke="rgba(255, 255, 255, 0.4)" strokeWidth={1.5} fillOpacity={1} fill="url(#colorBalance)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </div>
 
-        {/* Weekly Spend */}
-        <div className="p-5 rounded-2xl border border-border bg-card shadow-premium relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl" />
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Weekly Spend</span>
-            <Wallet className="w-4 h-4 text-primary" />
+        {/* Stacked Right Column Metrics */}
+        <div className="grid grid-cols-1 gap-6">
+          {/* Monthly Savings Card */}
+          <div className="p-6 rounded-2xl border border-border bg-card shadow-premium flex flex-col justify-between relative overflow-hidden">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Monthly Savings</span>
+              {monthlySavings >= 0 ? (
+                <TrendingUp className="w-4 h-4 text-emerald-500" />
+              ) : (
+                <TrendingDown className="w-4 h-4 text-rose-500" />
+              )}
+            </div>
+            <div>
+              <h4 className={`text-2xl font-extrabold ${monthlySavings >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                {formatAmount(monthlySavings)}
+              </h4>
+              <p className="text-[10px] text-muted-foreground mt-1">Income - Outgo this month</p>
+            </div>
           </div>
-          <h3 className="text-xl md:text-2xl font-extrabold">{formatAmount(weeklySpend)}</h3>
-          <p className="text-[10px] text-muted-foreground mt-1">Sum over the last 7 days</p>
-        </div>
 
-        {/* Monthly Spend */}
-        <div className="p-5 rounded-2xl border border-border bg-card shadow-premium relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl" />
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Monthly Spend</span>
-            <CalendarDays className="w-4 h-4 text-amber-500" />
-          </div>
-          <h3 className="text-xl md:text-2xl font-extrabold">{formatAmount(monthlySpend)}</h3>
-          <p className="text-[10px] text-muted-foreground mt-1">Spend this calendar month</p>
-        </div>
-
-        {/* Savings / Cash Flow */}
-        <div className="p-5 rounded-2xl border border-border bg-card shadow-premium relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl" />
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Net Savings</span>
-            {monthlySavings >= 0 ? (
-              <TrendingUp className="w-4 h-4 text-emerald-500" />
-            ) : (
+          {/* Today's Spend Card */}
+          <div className="p-6 rounded-2xl border border-border bg-card shadow-premium flex flex-col justify-between relative overflow-hidden">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Today's Spend</span>
               <TrendingDown className="w-4 h-4 text-rose-500" />
-            )}
+            </div>
+            <div>
+              <h4 className="text-2xl font-extrabold text-foreground">
+                {formatAmount(todaySpend)}
+              </h4>
+              <p className="text-[10px] text-muted-foreground mt-1">Expenses recorded today</p>
+            </div>
           </div>
-          <h3 className={`text-xl md:text-2xl font-extrabold ${monthlySavings >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-            {formatAmount(monthlySavings)}
-          </h3>
-          <p className="text-[10px] text-muted-foreground mt-1">Income - Outgo this month</p>
         </div>
       </div>
 
@@ -479,6 +519,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={executeDelete}
+        title="Delete Transaction?"
+        message="This action is irreversible and will permanently delete this transaction from your history."
+        confirmText="Delete"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
     </div>
   );
 };

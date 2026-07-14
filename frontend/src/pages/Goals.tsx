@@ -9,13 +9,30 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ConfirmModal } from '../components/ConfirmModal';
 
-export const Goals: React.FC = () => {
-  const { token, formatAmount } = useAuth();
+interface GoalsProps {
+  refreshTrigger?: number;
+}
+
+export const Goals: React.FC<GoalsProps> = ({ refreshTrigger }) => {
+  const { token, logout, formatAmount } = useAuth();
   const [goals, setGoals] = useState<any[]>([]);
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
   const [emis, setEmis] = useState<any[]>([]);
 
+  // Confirmation state
+  const [confirmConfig, setConfirmConfig] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  });
 
   // Modal open states
   const [showGoalForm, setShowGoalForm] = useState(false);
@@ -35,16 +52,20 @@ export const Goals: React.FC = () => {
       const headers = { 'Authorization': `Bearer ${token}` };
 
       const gRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/goals`, { headers });
+      if (gRes.status === 401) {
+        logout();
+        return;
+      }
       const gData = await gRes.json();
-      setGoals(gData || []);
+      setGoals(Array.isArray(gData) ? gData : []);
 
       const sRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/subscriptions`, { headers });
       const sData = await sRes.json();
-      setSubscriptions(sData || []);
+      setSubscriptions(Array.isArray(sData) ? sData : []);
 
       const eRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/emis`, { headers });
       const eData = await eRes.json();
-      setEmis(eData || []);
+      setEmis(Array.isArray(eData) ? eData : []);
     } catch (err) {
       console.error(err);
     }
@@ -52,7 +73,7 @@ export const Goals: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [token]);
+  }, [token, refreshTrigger]);
 
   // GOALS HANDLERS
   const handleCreateGoal = async (data: any) => {
@@ -103,17 +124,23 @@ export const Goals: React.FC = () => {
     }
   };
 
-  const handleDeleteGoal = async (id: string) => {
-    if (!confirm('Delete this savings goal?')) return;
-    try {
-      await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/goals/${id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      fetchData();
-    } catch (err) {
-      console.error(err);
-    }
+  const handleDeleteGoal = (id: string) => {
+    setConfirmConfig({
+      isOpen: true,
+      title: 'Delete Savings Goal?',
+      message: 'This will permanently remove this savings milestone from your records.',
+      onConfirm: async () => {
+        try {
+          await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/goals/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          fetchData();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
   };
 
   // SUBSCRIPTION HANDLERS
@@ -144,17 +171,23 @@ export const Goals: React.FC = () => {
     }
   };
 
-  const handleDeleteSub = async (id: string) => {
-    if (!confirm('Cancel this subscription?')) return;
-    try {
-      await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/subscriptions/${id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      fetchData();
-    } catch (err) {
-      console.error(err);
-    }
+  const handleDeleteSub = (id: string) => {
+    setConfirmConfig({
+      isOpen: true,
+      title: 'Cancel Subscription?',
+      message: 'Are you sure you want to stop tracking this subscription payment?',
+      onConfirm: async () => {
+        try {
+          await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/subscriptions/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          fetchData();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
   };
 
   // EMI HANDLERS
@@ -215,17 +248,23 @@ export const Goals: React.FC = () => {
     }
   };
 
-  const handleDeleteEMI = async (id: string) => {
-    if (!confirm('Delete this loan record?')) return;
-    try {
-      await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/emis/${id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      fetchData();
-    } catch (err) {
-      console.error(err);
-    }
+  const handleDeleteEMI = (id: string) => {
+    setConfirmConfig({
+      isOpen: true,
+      title: 'Delete EMI Record?',
+      message: 'This will permanently delete this loan/mortgage tracking record.',
+      onConfirm: async () => {
+        try {
+          await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/emis/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          fetchData();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
   };
 
   return (
@@ -271,7 +310,16 @@ export const Goals: React.FC = () => {
         {/* Goals Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {goals.length === 0 ? (
-            <p className="text-xs text-muted-foreground text-center py-6 col-span-3">No savings goals created yet.</p>
+            <div className="col-span-3 p-8 border border-dashed border-border rounded-2xl bg-card/10 text-center space-y-3">
+              <p className="text-sm font-semibold text-foreground">No savings goals created yet</p>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">Track milestones like buying a laptop, planning a vacation, or setting aside emergency funds by building your savings pool.</p>
+              <button 
+                onClick={() => setShowGoalForm(true)}
+                className="py-1.5 px-4 bg-primary text-primary-foreground font-semibold rounded-lg text-xs hover:bg-primary/90 transition-all cursor-pointer"
+              >
+                Create Your First Goal
+              </button>
+            </div>
           ) : (
             goals.map(goal => {
               const percent = Math.min((goal.currentAmount / goal.targetAmount) * 100, 100);
@@ -362,8 +410,8 @@ export const Goals: React.FC = () => {
             <div>
               <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">Cycle</label>
               <select {...subForm.register('billingCycle')} className="w-full px-3 py-1.5 bg-background border border-border rounded-lg text-xs">
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
+                <option value="monthly" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Monthly</option>
+                <option value="yearly" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Yearly</option>
               </select>
             </div>
             <div>
@@ -389,7 +437,16 @@ export const Goals: React.FC = () => {
             <tbody className="divide-y divide-border text-sm">
               {subscriptions.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-6 text-center text-muted-foreground text-xs">No active subscriptions tracking.</td>
+                  <td colSpan={5} className="p-8 text-center space-y-3">
+                    <p className="text-sm font-semibold text-foreground">No active subscriptions tracking</p>
+                    <p className="text-xs text-muted-foreground max-w-md mx-auto">Monitor recurring SaaS bills like Netflix, YouTube Premium, or Claude to stay on top of automatic renewals.</p>
+                    <button 
+                      onClick={() => setShowSubForm(true)}
+                      className="py-1.5 px-4 bg-primary text-primary-foreground font-semibold rounded-lg text-xs hover:bg-primary/90 transition-all cursor-pointer inline-block"
+                    >
+                      Add Your First Subscription
+                    </button>
+                  </td>
                 </tr>
               ) : (
                 subscriptions.map(sub => (
@@ -469,7 +526,16 @@ export const Goals: React.FC = () => {
         {/* EMI Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {emis.length === 0 ? (
-            <p className="text-xs text-muted-foreground py-6 text-center col-span-2">No active EMI debts configured.</p>
+            <div className="col-span-2 p-8 border border-dashed border-border rounded-2xl bg-card/10 text-center space-y-3">
+              <p className="text-sm font-semibold text-foreground">No active EMI debts configured</p>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">Govern long-term liabilities, interest principal amortization rates, and track payment term status for loans or mortgages.</p>
+              <button 
+                onClick={() => setShowEMIForm(true)}
+                className="py-1.5 px-4 bg-primary text-primary-foreground font-semibold rounded-lg text-xs hover:bg-primary/90 transition-all cursor-pointer"
+              >
+                Configure First EMI
+              </button>
+            </div>
           ) : (
             emis.map(emi => {
               const paidPercent = Math.min(((emi.totalAmount - emi.remainingAmount) / emi.totalAmount) * 100, 100);
@@ -532,6 +598,17 @@ export const Goals: React.FC = () => {
           )}
         </div>
       </section>
+
+      <ConfirmModal
+        isOpen={confirmConfig.isOpen}
+        onClose={() => setConfirmConfig(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmConfig.onConfirm}
+        title={confirmConfig.title}
+        message={confirmConfig.message}
+        confirmText="Delete"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
     </div>
   );
 };

@@ -15,13 +15,22 @@ import {
 import { Trash2, Calendar, Target, AlertTriangle, AlertOctagon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getCategoryIcon } from '../utils/icons';
+import { ConfirmModal } from '../components/ConfirmModal';
 
-export const Analytics: React.FC = () => {
-  const { token, formatAmount } = useAuth();
+interface AnalyticsProps {
+  refreshTrigger?: number;
+}
+
+export const Analytics: React.FC<AnalyticsProps> = ({ refreshTrigger }) => {
+  const { token, logout, formatAmount } = useAuth();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [incomes, setIncomes] = useState<any[]>([]);
   const [budgets, setBudgets] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+
+  // Confirmation state
+  const [confirmBudgetId, setConfirmBudgetId] = useState<string | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Chart Custom Date Range
   const [startDate, setStartDate] = useState(
@@ -46,13 +55,17 @@ export const Analytics: React.FC = () => {
 
       // Load Category list
       const catRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/categories`, { headers });
+      if (catRes.status === 401) {
+        logout();
+        return;
+      }
       const catData = await catRes.json();
-      setCategories(catData);
+      setCategories(Array.isArray(catData) ? catData : []);
 
       // Load Budgets
       const budRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/budgets`, { headers });
       const budData = await budRes.json();
-      setBudgets(budData);
+      setBudgets(Array.isArray(budData) ? budData : []);
 
       // Load Expenses for date range
       const expRes = await fetch(
@@ -76,7 +89,7 @@ export const Analytics: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [token, startDate, endDate]);
+  }, [token, startDate, endDate, refreshTrigger]);
 
   const handleCreateBudget = async (data: any) => {
     try {
@@ -123,10 +136,15 @@ export const Analytics: React.FC = () => {
     }
   };
 
-  const handleDeleteBudget = async (id: string) => {
-    if (!confirm('Delete this budget target?')) return;
+  const handleDeleteBudget = (id: string) => {
+    setConfirmBudgetId(id);
+    setIsDeleteModalOpen(true);
+  };
+
+  const executeDeleteBudget = async () => {
+    if (!confirmBudgetId) return;
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/budgets/${id}`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/budgets/${confirmBudgetId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -180,6 +198,23 @@ export const Analytics: React.FC = () => {
   };
 
   const dailyChartData = getDailyChartData();
+
+  const renderCustomLegend = (props: any) => {
+    const { payload } = props;
+    return (
+      <div className="flex justify-center space-x-6 text-[11px] pt-3 select-none">
+        {payload.map((entry: any, index: number) => (
+          <div key={`item-${index}`} className="flex items-center space-x-2">
+            <div 
+              className="w-3 h-3 rounded-[3px]" 
+              style={{ backgroundColor: entry.color }} 
+            />
+            <span className="text-muted-foreground font-semibold">{entry.value}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -239,7 +274,7 @@ export const Analytics: React.FC = () => {
                 <XAxis dataKey="name" stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
                 <Tooltip formatter={(v) => formatAmount(Number(v))} />
-                <Legend />
+                <Legend content={renderCustomLegend} />
                 <Bar dataKey="Income" fill="#10B981" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Expense" fill="#EF4444" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -310,9 +345,9 @@ export const Analytics: React.FC = () => {
                   {...register('period')}
                   className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs focus:ring-2 focus:ring-primary/40 focus:outline-none"
                 >
-                  <option value="daily">Daily Limit</option>
-                  <option value="weekly">Weekly Limit</option>
-                  <option value="monthly">Monthly Limit</option>
+                  <option value="daily" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Daily Limit</option>
+                  <option value="weekly" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Weekly Limit</option>
+                  <option value="monthly" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Monthly Limit</option>
                 </select>
               </div>
 
@@ -322,9 +357,9 @@ export const Analytics: React.FC = () => {
                   {...register('category')}
                   className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs focus:ring-2 focus:ring-primary/40 focus:outline-none"
                 >
-                  <option value="">Overall (No specific category)</option>
+                  <option value="" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">Overall (No specific category)</option>
                   {categories.filter(c => c.type === 'expense').map(c => (
-                    <option key={c._id} value={c._id}>{getCategoryIcon(c.name)} &nbsp; {c.name}</option>
+                    <option key={c._id} value={c._id} className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">{getCategoryIcon(c.name)} &nbsp; {c.name}</option>
                   ))}
                 </select>
               </div>
@@ -407,6 +442,17 @@ export const Analytics: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={executeDeleteBudget}
+        title="Delete Budget Limit?"
+        message="This will permanently delete this category budget limit target."
+        confirmText="Delete"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
     </div>
   );
 };

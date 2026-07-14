@@ -15,6 +15,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 export const Settings: React.FC = () => {
   const { user, token, updateUser, toggleTheme, logout } = useAuth();
@@ -22,6 +23,23 @@ export const Settings: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
+
+  // Confirmation states
+  const [confirmConfig, setConfirmConfig] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    confirmText: string;
+    isDestructive: boolean;
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    confirmText: 'Confirm',
+    isDestructive: false,
+    onConfirm: () => {}
+  });
 
   const { register, handleSubmit } = useForm({
     defaultValues: {
@@ -62,23 +80,29 @@ export const Settings: React.FC = () => {
     }
   };
 
-  const handleDeleteAccount = async () => {
-    const doubleCheck = confirm('WARNING: THIS IS IRREVERSIBLE. Are you sure you want to permanently delete your account and all recorded transactions?');
-    if (!doubleCheck) return;
+  const handleDeleteAccount = () => {
+    setConfirmConfig({
+      isOpen: true,
+      title: 'Delete Account?',
+      message: 'WARNING: THIS IS IRREVERSIBLE. Are you sure you want to permanently delete your account and all recorded transactions?',
+      confirmText: 'Delete Account',
+      isDestructive: true,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/delete-account`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
 
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/delete-account`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        alert('Your account has been deleted.');
-        logout();
+          if (response.ok) {
+            setSuccessMsg('Your account has been deleted.');
+            logout();
+          }
+        } catch (err) {
+          console.error(err);
+        }
       }
-    } catch (err) {
-      console.error(err);
-    }
+    });
   };
 
   // BACKUP EXPORT SYSTEM (JSON BLOB DOWNLOAD)
@@ -112,13 +136,23 @@ export const Settings: React.FC = () => {
   };
 
   // BACKUP IMPORT SYSTEM (FILE READER)
-  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !token) return;
 
-    const confirmImport = confirm('Importing backup records will add them to your current list. Proceed?');
-    if (!confirmImport) return;
+    setConfirmConfig({
+      isOpen: true,
+      title: 'Import Backup?',
+      message: 'Importing backup records will append them to your current financial ledger. Do you want to proceed?',
+      confirmText: 'Import',
+      isDestructive: false,
+      onConfirm: () => {
+        executeImportBackup(file);
+      }
+    });
+  };
 
+  const executeImportBackup = async (file: File) => {
     setImporting(true);
     const reader = new FileReader();
     reader.onload = async (event) => {
@@ -165,9 +199,9 @@ export const Settings: React.FC = () => {
           });
         }
 
-        alert('Backup database records restored successfully!');
+        setSuccessMsg('Backup database records restored successfully!');
       } catch (err) {
-        alert('Invalid JSON file format. Restore failed.');
+        setErrorMsg('Invalid JSON file format. Restore failed.');
       } finally {
         setImporting(false);
       }
@@ -231,13 +265,13 @@ export const Settings: React.FC = () => {
                   {...register('currency')}
                   className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs focus:outline-none"
                 >
-                  <option value="USD">USD ($)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
-                  <option value="INR">INR (₹)</option>
-                  <option value="JPY">JPY (¥)</option>
-                  <option value="CAD">CAD (C$)</option>
-                  <option value="AUD">AUD (A$)</option>
+                  <option value="USD" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">USD ($)</option>
+                  <option value="EUR" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">EUR (€)</option>
+                  <option value="GBP" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">GBP (£)</option>
+                  <option value="INR" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">INR (₹)</option>
+                  <option value="JPY" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">JPY (¥)</option>
+                  <option value="CAD" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">CAD (C$)</option>
+                  <option value="AUD" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">AUD (A$)</option>
                 </select>
               </div>
 
@@ -247,9 +281,9 @@ export const Settings: React.FC = () => {
                   {...register('dateFormat')}
                   className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs focus:outline-none"
                 >
-                  <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                  <option value="DD-MM-YYYY">DD-MM-YYYY</option>
-                  <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                  <option value="YYYY-MM-DD" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">YYYY-MM-DD</option>
+                  <option value="DD-MM-YYYY" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">DD-MM-YYYY</option>
+                  <option value="MM/DD/YYYY" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">MM/DD/YYYY</option>
                 </select>
               </div>
 
@@ -259,8 +293,8 @@ export const Settings: React.FC = () => {
                   {...register('timeFormat')}
                   className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs focus:outline-none"
                 >
-                  <option value="12h">12-hour (AM/PM)</option>
-                  <option value="24h">24-hour</option>
+                  <option value="12h" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">12-hour (AM/PM)</option>
+                  <option value="24h" className="bg-card text-foreground dark:bg-zinc-950 dark:text-white">24-hour</option>
                 </select>
               </div>
             </div>
@@ -355,6 +389,17 @@ export const Settings: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmConfig.isOpen}
+        onClose={() => setConfirmConfig(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmConfig.onConfirm}
+        title={confirmConfig.title}
+        message={confirmConfig.message}
+        confirmText={confirmConfig.confirmText}
+        cancelText="Cancel"
+        isDestructive={confirmConfig.isDestructive}
+      />
     </div>
   );
 };
