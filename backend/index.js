@@ -63,8 +63,9 @@ app.use(cors({
     
     // Always allow localhost/loopback origins in development or for local testing
     const isLocalhost = origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:');
+    const isDefaultVercel = origin === 'https://ledge-expense-tracking.vercel.app';
     
-    if (isLocalhost || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+    if (isLocalhost || isDefaultVercel || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS policy'));
