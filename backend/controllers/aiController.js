@@ -1,6 +1,7 @@
 import Expense from '../models/Expense.js';
 import Income from '../models/Income.js';
 import Category from '../models/Category.js';
+import Budget from '../models/Budget.js';
 
 // Helper to call Google Gemini API or AICredits proxy gateway
 const callGemini = async (prompt) => {
