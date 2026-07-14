@@ -253,7 +253,7 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
   };
 
   const handlePDFPrint = () => {
-    const logoUrl = `${window.location.origin}/logo.png`;
+    const logoUrl = `${window.location.origin}/favicon.png`;
     // 1. Calculate totals
     const totalExpenses = transactions
       .filter(t => !t.isIncome)
