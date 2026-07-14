@@ -265,7 +265,7 @@ export const Layout: React.FC<LayoutProps> = ({ onOpenAddExpense }) => {
                         >
                           <button 
                             onClick={() => deleteNotification(notif._id)}
-                            className="absolute top-3 right-3 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute top-3 right-3 text-muted-foreground hover:text-foreground opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>

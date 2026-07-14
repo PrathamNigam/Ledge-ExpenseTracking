@@ -327,7 +327,7 @@ export const Goals: React.FC<GoalsProps> = ({ refreshTrigger }) => {
               
               return (
                 <div key={goal._id} className="p-5 border border-border bg-card rounded-2xl shadow-premium relative group flex flex-col justify-between">
-                  <button onClick={() => handleDeleteGoal(goal._id)} className="absolute top-4 right-4 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button onClick={() => handleDeleteGoal(goal._id)} className="absolute top-4 right-4 text-muted-foreground hover:text-destructive opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                     <Trash2 className="w-4 h-4" />
                   </button>
 
@@ -542,7 +542,7 @@ export const Goals: React.FC<GoalsProps> = ({ refreshTrigger }) => {
               
               return (
                 <div key={emi._id} className="p-5 border border-border bg-card rounded-2xl shadow-premium relative group flex flex-col justify-between space-y-4">
-                  <button onClick={() => handleDeleteEMI(emi._id)} className="absolute top-4 right-4 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button onClick={() => handleDeleteEMI(emi._id)} className="absolute top-4 right-4 text-muted-foreground hover:text-destructive opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                     <Trash2 className="w-4 h-4" />
                   </button>
 

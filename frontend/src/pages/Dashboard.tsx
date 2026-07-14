@@ -487,7 +487,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenAddExpense, onEditTr
                     </span>
                     
                     {/* Action buttons visible on hover on Desktop */}
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center space-x-1">
+                    <div className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity flex items-center space-x-1">
                       {!txn.isIncome && (
                         <button 
                           onClick={() => handleDuplicateExpense(txn._id)}

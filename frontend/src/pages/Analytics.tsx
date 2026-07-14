@@ -407,7 +407,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ refreshTrigger }) => {
                     <div key={b._id} className="p-3.5 border border-border bg-secondary/20 rounded-xl relative group">
                       <button
                         onClick={() => handleDeleteBudget(b._id)}
-                        className="absolute top-3 right-3 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-3 right-3 text-muted-foreground hover:text-destructive opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

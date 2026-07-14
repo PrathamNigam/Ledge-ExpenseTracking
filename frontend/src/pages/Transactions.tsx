@@ -426,7 +426,7 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
                       {txn.isIncome ? '+' : '-'}{formatAmount(txn.amount)}
                     </td>
                     <td className="p-4 text-center print:hidden">
-                      <div className="flex items-center justify-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-center space-x-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                         {!txn.isIncome && (
                           <button 
                             onClick={() => handleDuplicate(txn._id)} 
