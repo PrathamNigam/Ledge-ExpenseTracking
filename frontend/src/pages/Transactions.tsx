@@ -22,7 +22,7 @@ interface TransactionsProps {
 }
 
 export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, refreshTrigger }) => {
-  const { token, logout, formatAmount } = useAuth();
+  const { user, token, logout, formatAmount } = useAuth();
   
   // Data State
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -253,7 +253,358 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
   };
 
   const handlePDFPrint = () => {
-    window.print();
+    // 1. Calculate totals
+    const totalExpenses = transactions
+      .filter(t => !t.isIncome)
+      .reduce((sum, t) => sum + t.amount, 0);
+
+    const totalIncome = transactions
+      .filter(t => t.isIncome)
+      .reduce((sum, t) => sum + t.amount, 0);
+
+    const netDifference = totalIncome - totalExpenses;
+
+    // 2. Format dates & times
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+    const formattedTime = now.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+
+    // 3. Build transactions rows
+    const rowsHtml = transactions.map(txn => {
+      const txnDate = new Date(txn.date).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+      
+      const categoryColor = txn.category?.color || '#9ca3af';
+      const categoryBg = `${categoryColor}15`; // ~8% opacity
+      const isIncome = txn.isIncome;
+      const amountPrefix = isIncome ? '+' : '-';
+      const amountClass = isIncome ? 'amount-income' : 'amount-expense';
+      
+      return `
+        <tr>
+          <td style="font-weight: bold; color: #111827;">${txn.description}</td>
+          <td style="color: #4b5563;">${txnDate}</td>
+          <td>
+            <span class="category-badge" style="background-color: ${categoryBg}; color: ${categoryColor}; border: 1px solid ${categoryColor}25;">
+              ${txn.category?.name || 'Uncategorized'}
+            </span>
+          </td>
+          <td style="color: #4b5563; text-transform: capitalize;">${txn.isIncome ? 'Direct Deposit' : (txn.paymentMethod || 'Cash')}</td>
+          <td class="${amountClass}" style="text-align: right; font-weight: bold;">
+            ${amountPrefix}${formatAmount(txn.amount)}
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    // 4. Generate AI style final statement
+    const username = user?.username || 'Alex';
+    const finalStatement = netDifference < 0
+      ? `After accounting for all recent transactions, your net balance stands at -${formatAmount(Math.abs(netDifference))}. This negative balance reflects a period worth reviewing closely.`
+      : `After accounting for all recent transactions, your net balance stands at +${formatAmount(netDifference)}. This positive balance reflects strong financial health and disciplined budgeting.`;
+
+    // 5. Generate full HTML document
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <title>Ledge Financial Report</title>
+          <style>
+            @page {
+              size: A4;
+              margin: 1.5cm;
+            }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+              color: #374151;
+              line-height: 1.5;
+              margin: 0;
+              padding: 0;
+              font-size: 13px;
+              background-color: #ffffff;
+            }
+            .page-container {
+              padding: 10px;
+            }
+            .rule-header {
+              border-top: 1px solid #e5e7eb;
+              margin-bottom: 20px;
+              text-align: center;
+              padding-top: 5px;
+            }
+            .rule-header-text {
+              font-size: 9px;
+              letter-spacing: 0.3em;
+              color: #9ca3af;
+              text-transform: uppercase;
+            }
+            .header-layout {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: 25px;
+            }
+            .logo-block {
+              display: flex;
+              align-items: center;
+              gap: 10px;
+            }
+            .logo-icon {
+              width: 32px;
+              height: 32px;
+              background-color: #0f172a;
+              color: #ffffff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-weight: bold;
+              font-size: 16px;
+              border-radius: 8px;
+            }
+            .logo-text {
+              font-size: 24px;
+              font-weight: 800;
+              color: #0f172a;
+              letter-spacing: -0.02em;
+            }
+            .header-date {
+              font-size: 11px;
+              color: #6b7280;
+            }
+            .greeting-panel {
+              background-color: #f9fafb;
+              border-radius: 12px;
+              padding: 16px 20px;
+              margin-bottom: 30px;
+              border: 1px solid #f3f4f6;
+            }
+            .greeting-title {
+              font-size: 15px;
+              font-weight: bold;
+              color: #111827;
+              margin: 0 0 4px 0;
+            }
+            .greeting-body {
+              font-size: 12px;
+              color: #6b7280;
+              margin: 0;
+              line-height: 1.4;
+            }
+            .section-title {
+              font-size: 14px;
+              font-weight: bold;
+              color: #111827;
+              margin: 0 0 12px 0;
+            }
+            table {
+              width: 100%;
+              border-collapse: separate;
+              border-spacing: 0;
+              border: 1px solid #e5e7eb;
+              border-radius: 10px;
+              overflow: hidden;
+              margin-bottom: 25px;
+            }
+            th {
+              background-color: #f9fafb;
+              color: #6b7280;
+              font-size: 9px;
+              font-weight: bold;
+              letter-spacing: 0.05em;
+              text-transform: uppercase;
+              padding: 10px 14px;
+              border-bottom: 1px solid #e5e7eb;
+              text-align: left;
+            }
+            td {
+              padding: 12px 14px;
+              border-bottom: 1px solid #f3f4f6;
+              font-size: 11px;
+              vertical-align: middle;
+            }
+            tr:last-child td {
+              border-bottom: none;
+            }
+            .category-badge {
+              display: inline-flex;
+              align-items: center;
+              font-size: 9px;
+              font-weight: bold;
+              padding: 2px 8px;
+              border-radius: 6px;
+              text-transform: capitalize;
+            }
+            .amount-expense {
+              color: #e11d48;
+            }
+            .amount-income {
+              color: #10b981;
+            }
+            .summary-table-wrapper {
+              display: flex;
+              justify-content: flex-end;
+              margin-bottom: 30px;
+            }
+            .summary-table {
+              width: 250px;
+              border-collapse: collapse;
+              border: 1px solid #e5e7eb;
+              border-radius: 8px;
+              overflow: hidden;
+            }
+            .summary-table td {
+              padding: 10px 14px;
+              font-size: 11px;
+              border-bottom: 1px solid #e5e7eb;
+            }
+            .summary-table tr:last-child td {
+              border-bottom: none;
+            }
+            .summary-label {
+              color: #4b5563;
+            }
+            .summary-value {
+              font-weight: bold;
+              text-align: right;
+            }
+            .final-statement-section {
+              margin-top: 30px;
+              padding-top: 20px;
+              border-top: 1px solid #f3f4f6;
+            }
+            .final-statement-title {
+              font-size: 12px;
+              font-weight: bold;
+              color: #111827;
+              margin: 0 0 6px 0;
+            }
+            .final-statement-body {
+              font-size: 11px;
+              color: #4b5563;
+              margin: 0;
+              line-height: 1.5;
+            }
+            .footer-rule {
+              border-top: 1px solid #e5e7eb;
+              margin-top: 50px;
+              padding-top: 8px;
+              display: flex;
+              justify-content: space-between;
+              font-size: 9px;
+              color: #9ca3af;
+              letter-spacing: 0.1em;
+              text-transform: uppercase;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="page-container">
+            <div class="rule-header">
+              <div class="rule-header-text">L E D G E</div>
+            </div>
+            
+            <div class="header-layout">
+              <div class="logo-block">
+                <div class="logo-icon">e</div>
+                <div class="logo-text">Ledge</div>
+              </div>
+              <div class="header-date">
+                ${formattedDate} &middot; ${formattedTime}
+              </div>
+            </div>
+
+            <div class="greeting-panel">
+              <h3 class="greeting-title">Hi ${username} &middot; Welcome back to Ledge</h3>
+              <p class="greeting-body">
+                Here's an overview of your recent transactions &mdash; expenses and income, so you can track your financial activity clearly and with confidence.
+              </p>
+            </div>
+
+            <h3 class="section-title">Recent Transactions</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 30%">Description</th>
+                  <th style="width: 15%">Date</th>
+                  <th style="width: 20%">Category</th>
+                  <th style="width: 15%">Payment</th>
+                  <th style="width: 20%; text-align: right;">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+
+            <div class="summary-table-wrapper">
+              <table class="summary-table">
+                <tbody>
+                  <tr>
+                    <td class="summary-label">Total Expenses</td>
+                    <td class="summary-value amount-expense">-${formatAmount(totalExpenses)}</td>
+                  </tr>
+                  <tr>
+                    <td class="summary-label">Total Income</td>
+                    <td class="summary-value amount-income">+${formatAmount(totalIncome)}</td>
+                  </tr>
+                  <tr>
+                    <td class="summary-label" style="font-weight: bold; color: #111827;">Net Difference</td>
+                    <td class="summary-value" style="font-weight: bold; color: #111827;">
+                      ${netDifference < 0 ? '-' : '+'}${formatAmount(Math.abs(netDifference))}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="final-statement-section">
+              <h4 class="final-statement-title">Final Statement</h4>
+              <p class="final-statement-body">
+                ${finalStatement}
+              </p>
+            </div>
+
+            <div class="footer-rule">
+              <div>L E D G E</div>
+              <div>Page 1 of 1</div>
+            </div>
+          </div>
+        </body>
+      </html>
+    `;
+
+    // 6. Create hidden iframe and write report to print
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    
+    iframe.contentWindow?.document.open();
+    iframe.contentWindow?.document.write(htmlContent);
+    iframe.contentWindow?.document.close();
+    
+    // Wait for frames/fonts to settle, then open system print panel
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      document.body.removeChild(iframe);
+    }, 500);
   };
 
   const clearFilters = () => {
