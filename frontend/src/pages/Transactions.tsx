@@ -253,6 +253,7 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
   };
 
   const handlePDFPrint = () => {
+    const logoUrl = `${window.location.origin}/logo.png`;
     // 1. Calculate totals
     const totalExpenses = transactions
       .filter(t => !t.isIncome)
@@ -324,7 +325,7 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
           <style>
             @page {
               size: A4;
-              margin: 1.5cm;
+              margin: 0.8cm 1cm;
             }
             body {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -517,7 +518,7 @@ export const Transactions: React.FC<TransactionsProps> = ({ onEditTransaction, r
             
             <div class="header-layout">
               <div class="logo-block">
-                <div class="logo-icon">e</div>
+                <img src="${logoUrl}" alt="Ledge Logo" style="height: 32px; width: auto; object-fit: contain;">
                 <div class="logo-text">Ledge</div>
               </div>
               <div class="header-date">
